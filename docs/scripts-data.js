@@ -192,19 +192,11 @@ window.SCRIPTS_CATALOG = [
     pages: [
       {
         id: 'shortlink-direct-opener',
-        name: 'ShortLink Direct Opener',
+        name: 'ShortLink & LinkOpen Direct Opener',
         file: 'scripts/shortlink-direct-opener.html',
-        desc: '直接打开 ShortLink Studio 包装的外部协议链接（obsidian、notion、marginnote、slack、zoom、figma、zotero 等），并自动关闭中转页。',
-        version: '0.1.3',
-        sites: '*.notion.site / shortlink.studio',
-      },
-      {
-        id: 'shortlink-auto-closer',
-        name: 'ShortLink Auto Closer',
-        file: 'scripts/shortlink-auto-closer.html',
-        desc: '在 ShortLink Studio 中转页加载时自动尝试关闭当前标签页，需配合 ShortLink Direct Opener 使用。',
-        version: '0.1.1',
-        sites: 'shortlink.studio/1/*',
+        desc: '直接打开 ShortLink Studio 及 LinkOpen 包装的外部协议链接（Obsidian、MarginNote、MarginNote Operator、Keyboard Maestro 等），并在 Notion 原地拦截或中转页 1.5 秒后自动关闭。',
+        version: '0.2.1',
+        sites: '*.notion.site / shortlink.studio / linkopen.app',
       },
     ],
   },

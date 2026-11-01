@@ -87,8 +87,7 @@
 
 | 脚本 | 功能简介 | 适用站点 |
 |------|---------|---------|
-| **[ShortLinkDirectOpener.user.js](ShortLinkDirectOpener.user.js)** | 直接打开 ShortLink Studio 包装的外部协议链接（obsidian、notion、marginnote、slack、zoom、figma、zotero 等），并自动关闭中转页 | `*.notion.site` / `shortlink.studio` |
-| **[ShortLinkAutoCloser.user.js](ShortLinkAutoCloser.user.js)** | 在 `shortlink.studio/1/` 中转页自动尝试关闭标签页，与 ShortLinkDirectOpener 配合使用最稳（仅 Chromium） | `shortlink.studio/1/*` |
+| **[ShortLinkDirectOpener.user.js](ShortLinkDirectOpener.user.js)** | 直接打开 ShortLink Studio 及 LinkOpen 包装的外部协议链接（Obsidian、MarginNote、MarginNote Operator、Keyboard Maestro、Notion、Raycast 等），并在 Notion 原地拦截或中转页 1.5 秒后自动关闭 | `*.notion.site` / `shortlink.studio` / `linkopen.app` |
 
 ### AI 助手
 

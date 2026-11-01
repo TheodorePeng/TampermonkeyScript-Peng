@@ -1,13 +1,15 @@
 // ==UserScript==
-// @name         ShortLink External Scheme Opener
+// @name         ShortLink & LinkOpen External Scheme Opener
 // @namespace    http://tampermonkey.net/
-// @version      0.1.3
-// @description  直接打开 ShortLink Studio 包装的外部协议链接，并自动关闭 ShortLink 中转页。
+// @version      0.2.1
+// @description  极速静默打开 ShortLink 及 LinkOpen 包装的外部协议链接，瞬间关闭中转页，无感唤起。
 // @author       TheodorePeng
 // @match        https://*.notion.site/*
 // @match        https://*.notion.so/*
 // @match        https://www.shortlink.studio/*
 // @match        https://shortlink.studio/*
+// @match        https://linkopen.app/*
+// @match        https://*.linkopen.app/*
 // @run-at       document-start
 // @grant        window.close
 // @noframes
@@ -18,9 +20,10 @@
 (function () {
     'use strict';
 
-    const DEFAULT_ALLOWED_SCHEMES = [
+    const DEFAULT_KNOWN_SCHEMES = [
         'obsidian',
         'marginnote4app',
+        'mnoperator-peng',
         'notion',
         'slack',
         'zoom',
@@ -31,10 +34,20 @@
         'things',
         'craft'
     ];
-    const BLOCKED_SCHEMES = new Set(['javascript', 'data', 'file', 'chrome', 'chrome-extension', 'about']);
+    const BLOCKED_SCHEMES = new Set([
+        'javascript',
+        'data',
+        'file',
+        'chrome',
+        'chrome-extension',
+        'about',
+        'http',
+        'https'
+    ]);
     const SCHEME_DISPLAY_NAMES = {
         obsidian: 'Obsidian',
         marginnote4app: 'MarginNote 4',
+        'mnoperator-peng': 'MarginNote Operator',
         notion: 'Notion',
         slack: 'Slack',
         zoom: 'Zoom',
@@ -45,28 +58,33 @@
         things: 'Things',
         craft: 'Craft'
     };
-    const AUTO_CLOSE_DELAY_MS = 1500;
+    const FAST_CLOSE_DELAY_MS = 150;
+    const FALLBACK_CLOSE_DELAY_MS = 400;
     const TOAST_DURATION_MS = 1000;
     const DEBUG = false;
 
-    const LOG_PREFIX = '[ShortLinkExternalSchemeOpener]';
-    const ALLOWED_SCHEME_SET = new Set(DEFAULT_ALLOWED_SCHEMES);
-    const SHORTLINK_HOSTS = new Set(['www.shortlink.studio', 'shortlink.studio']);
-    const SHORTLINK_AUTO_PATH_PREFIX = '/1/';
-    const TOAST_ID = 'shortlink-direct-opener-toast';
+    const LOG_PREFIX = '[TransitExternalSchemeOpener]';
+    const TRANSIT_HOSTS = new Set([
+        'www.shortlink.studio',
+        'shortlink.studio',
+        'linkopen.app',
+        'www.linkopen.app'
+    ]);
+    const TRANSIT_AUTO_PATH_PREFIX = '/1/';
+    const TOAST_ID = 'transit-direct-opener-toast';
 
     function debugLog() {
         if (!DEBUG) return;
         console.log(LOG_PREFIX, ...arguments);
     }
 
-    function isShortlinkHost(hostname) {
-        return SHORTLINK_HOSTS.has(String(hostname || '').toLowerCase());
+    function isTransitHost(hostname) {
+        return TRANSIT_HOSTS.has(String(hostname || '').toLowerCase());
     }
 
-    function extractShortlinkTarget(href) {
+    function extractTransitTarget(href) {
         if (!href) return null;
-        debugLog('Inspecting shortlink href:', href);
+        debugLog('Inspecting transit href:', href);
 
         let url;
         try {
@@ -76,28 +94,28 @@
             return null;
         }
 
-        if (!isShortlinkHost(url.hostname)) return null;
-        if (!url.pathname.startsWith(SHORTLINK_AUTO_PATH_PREFIX)) return null;
+        if (!isTransitHost(url.hostname)) return null;
+        if (!url.pathname.startsWith(TRANSIT_AUTO_PATH_PREFIX)) return null;
 
-        const shortlinkPrefix = url.origin + SHORTLINK_AUTO_PATH_PREFIX;
+        const transitPrefix = url.origin + TRANSIT_AUTO_PATH_PREFIX;
         const fullHref = url.href;
-        const prefixIndex = fullHref.indexOf(shortlinkPrefix);
+        const prefixIndex = fullHref.indexOf(transitPrefix);
         if (prefixIndex < 0) return null;
 
-        const rawPayload = fullHref.slice(prefixIndex + shortlinkPrefix.length);
+        const rawPayload = fullHref.slice(prefixIndex + transitPrefix.length);
         if (!rawPayload) return null;
 
         try {
             const decodedTarget = decodeURIComponent(rawPayload);
-            debugLog('Resolved shortlink target:', decodedTarget);
+            debugLog('Resolved transit target:', decodedTarget);
             return decodedTarget;
         } catch (error) {
-            debugLog('Failed to decode ShortLink target:', rawPayload, error);
+            debugLog('Failed to decode transit target:', rawPayload, error);
         }
 
         const fallbackScheme = getAllowedScheme(rawPayload);
         if (fallbackScheme) {
-            debugLog('Using raw shortlink payload as fallback target:', rawPayload);
+            debugLog('Using raw transit payload as fallback target:', rawPayload);
             return rawPayload;
         }
 
@@ -123,10 +141,7 @@
             debugLog('Blocked unsafe scheme:', scheme, url);
             return null;
         }
-        if (!ALLOWED_SCHEME_SET.has(scheme)) {
-            debugLog('Skipped unsupported scheme:', scheme, url);
-            return null;
-        }
+        // 非黑名单且符合标准自定义协议格式的应用 Scheme 均予以放行
         return scheme;
     }
 
@@ -136,20 +151,20 @@
         return scheme.charAt(0).toUpperCase() + scheme.slice(1);
     }
 
-    function resolveAllowedShortlinkTarget(href) {
-        const targetUrl = extractShortlinkTarget(href);
+    function resolveAllowedTransitTarget(href) {
+        const targetUrl = extractTransitTarget(href);
         if (!targetUrl) return null;
 
         const scheme = getAllowedScheme(targetUrl);
         if (!scheme) return null;
 
-        debugLog('Shortlink target is allowed:', { scheme: scheme, targetUrl: targetUrl });
+        debugLog('Transit target is allowed:', { scheme: scheme, targetUrl: targetUrl });
         return { targetUrl: targetUrl, scheme: scheme };
     }
 
     function openExternalScheme(url) {
         try {
-            window.location.assign(url);
+            window.location.replace(url);
             return true;
         } catch (error) {
             debugLog('Failed to open external scheme:', url, error);
@@ -223,7 +238,7 @@
         const anchor = closestAnchor(event.target);
         if (!anchor) return;
 
-        const resolved = resolveAllowedShortlinkTarget(anchor.href || anchor.getAttribute('href'));
+        const resolved = resolveAllowedTransitTarget(anchor.href || anchor.getAttribute('href'));
         if (!resolved) return;
 
         event.preventDefault();
@@ -234,98 +249,32 @@
         showToast('正在打开 ' + appName + '...');
 
         if (!openExternalScheme(resolved.targetUrl)) {
-            showToast('打开失败，请使用原始 ShortLink 链接。', true);
+            showToast('打开失败，请使用原始中转链接。', true);
         }
     }
 
-    function ensureFallbackBody() {
-        if (!document.documentElement) return null;
-        if (!document.body) {
-            document.documentElement.appendChild(document.createElement('body'));
-        }
-        return document.body;
-    }
-
-    function renderShortlinkFallbackMessage(targetUrl, scheme) {
-        const body = ensureFallbackBody();
-        if (!body) return;
-
-        const appName = getSchemeDisplayName(scheme);
-        document.title = 'Opening ' + appName + '...';
-        document.documentElement.style.background = '#f8fafc';
-
-        while (body.firstChild) {
-            body.removeChild(body.firstChild);
-        }
-
-        Object.assign(body.style, {
-            margin: '0',
-            minHeight: '100vh',
-            display: 'grid',
-            placeItems: 'center',
-            background: '#f8fafc',
-            color: '#111827',
-            fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
-        });
-
-        const panel = document.createElement('main');
-        Object.assign(panel.style, {
-            width: 'min(560px, calc(100vw - 32px))',
-            padding: '22px 24px',
-            border: '1px solid #e5e7eb',
-            borderRadius: '8px',
-            background: '#fff',
-            boxShadow: '0 16px 40px rgba(15, 23, 42, 0.10)'
-        });
-
-        const title = document.createElement('h1');
-        title.textContent = '正在打开 ' + appName;
-        Object.assign(title.style, {
-            margin: '0 0 10px',
-            fontSize: '18px',
-            lineHeight: '1.35'
-        });
-
-        const detail = document.createElement('p');
-        detail.textContent = '如果系统已经弹出外部应用确认，请完成确认。本标签页会尝试自动关闭。';
-        Object.assign(detail.style, {
-            margin: '0 0 14px',
-            color: '#4b5563',
-            fontSize: '14px',
-            lineHeight: '1.6'
-        });
-
-        const code = document.createElement('code');
-        code.textContent = targetUrl;
-        Object.assign(code.style, {
-            display: 'block',
-            overflowWrap: 'anywhere',
-            padding: '10px',
-            borderRadius: '6px',
-            background: '#f3f4f6',
-            color: '#374151',
-            fontSize: '12px',
-            lineHeight: '1.5'
-        });
-
-        panel.appendChild(title);
-        panel.appendChild(detail);
-        panel.appendChild(code);
-        body.appendChild(panel);
-    }
-
-    function scheduleShortlinkTabClose() {
+    function scheduleInstantTabClose() {
+        // 第一轮：150ms 极速眨眼关闭
         window.setTimeout(function () {
             try {
                 window.close();
             } catch (error) {
-                debugLog('Failed to close ShortLink tab:', error);
+                debugLog('First attempt to close transit tab failed:', error);
             }
-        }, AUTO_CLOSE_DELAY_MS);
+        }, FAST_CLOSE_DELAY_MS);
+
+        // 第二轮：400ms 兜底重试关闭（防止部分浏览器事件循环延迟）
+        window.setTimeout(function () {
+            try {
+                window.close();
+            } catch (error) {
+                debugLog('Fallback attempt to close transit tab failed:', error);
+            }
+        }, FALLBACK_CLOSE_DELAY_MS);
     }
 
-    function handleShortlinkRedirectPage() {
-        const resolved = resolveAllowedShortlinkTarget(window.location.href);
+    function handleTransitRedirectPage() {
+        const resolved = resolveAllowedTransitTarget(window.location.href);
         if (!resolved) return;
 
         try {
@@ -334,9 +283,8 @@
             debugLog('window.stop failed:', error);
         }
 
-        renderShortlinkFallbackMessage(resolved.targetUrl, resolved.scheme);
         openExternalScheme(resolved.targetUrl);
-        scheduleShortlinkTabClose();
+        scheduleInstantTabClose();
     }
 
     function isNotionPage() {
@@ -349,8 +297,8 @@
             return;
         }
 
-        if (isShortlinkHost(window.location.hostname)) {
-            handleShortlinkRedirectPage();
+        if (isTransitHost(window.location.hostname)) {
+            handleTransitRedirectPage();
         }
     }
 
