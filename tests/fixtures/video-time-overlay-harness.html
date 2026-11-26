@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VideoTimeOverlay — 本地测试台</title>
+<style>
+  :root {
+    --bg: #f7f7f5;
+    --panel: #ffffff;
+    --line: #e2e1dc;
+    --text: #22221f;
+    --muted: #77776f;
+    --ok: #1f7a4d;
+    --bad: #b3352f;
+    --accent: #3a4a8c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 28px 32px 120px;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+  }
+  h1 { font-size: 19px; font-weight: 600; margin: 0 0 6px; }
+  h2 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 13px; margin: 0 0 24px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 20px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 16px 16px;
+  }
+  .card p { color: var(--muted); font-size: 12.5px; margin: 0 0 10px; }
+  .stage { position: relative; background: #000; border-radius: 6px; overflow: hidden; }
+  .stage video { display: block; width: 100%; height: 100%; }
+  .ratio-16x9 { aspect-ratio: 16 / 9; }
+  .ratio-1x1 { aspect-ratio: 1 / 1; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  button {
+    font: inherit;
+    font-size: 12.5px;
+    padding: 5px 11px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--text);
+    cursor: pointer;
+  }
+  button:hover { border-color: #b9b8b1; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #probe {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    margin: 0 0 24px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 16px;
+    box-shadow: 0 1px 0 rgba(0,0,0,.03);
+  }
+  #probe table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+  #probe th {
+    text-align: left;
+    font-weight: 500;
+    color: var(--muted);
+    padding: 3px 14px 3px 0;
+    white-space: nowrap;
+    width: 1%;
+  }
+  #probe td { padding: 3px 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .ok { color: var(--ok); }
+  .bad { color: var(--bad); }
+  .spacer { height: 1300px; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+  #solo-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 18px;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  /* 隔离模式：只留基础播放器，让「位置记忆」这类用例可以确定性复现，
+     避免浮层因为页面上另一个更大的视频而换绑 */
+  body.solo .card:not(#card-basic) { display: none; }
+</style>
+</head>
+<body>
+
+<h1>VideoTimeOverlay 本地测试台</h1>
+<p class="sub">
+  素材为本地生成的 30 秒测试图案。下方探针直接读取浮层的 shadow DOM 并与 <code>video.currentTime</code> 比对，
+  用来判断「显示的时间是否真的等于播放进度」，不依赖肉眼。
+</p>
+
+<div id="probe">
+  <table>
+    <tr><th>浮层宿主</th><td id="p-host">—</td></tr>
+    <tr><th>浮层文本</th><td id="p-text">—</td></tr>
+    <tr><th>时间一致性</th><td id="p-sync">—</td></tr>
+    <tr><th>可见性</th><td id="p-vis">—</td></tr>
+    <tr><th>位置</th><td id="p-pos">—</td></tr>
+    <tr><th>全屏元素</th><td id="p-fs">—</td></tr>
+  </table>
+</div>
+
+<div id="solo-bar">
+  <span>场景模式：</span>
+  <button id="btn-solo-on">仅基础播放器</button>
+  <button id="btn-solo-off">全部场景</button>
+  <span id="solo-state">全部场景</span>
+</div>
+
+<div class="grid">
+
+  <div class="card" id="card-basic">
+    <h2>1. 基础播放（16:9）</h2>
+    <p>核心场景：鼠标移开后，原生控制栏消失，浮层仍应显示。</p>
+    <div class="stage ratio-16x9" id="stage-basic">
+      <video id="v-basic" src="media/sample-16x9.mp4" preload="metadata" playsinline></video>
+    </div>
+    <div class="row">
+      <button class="primary" data-play="v-basic">播放 / 暂停</button>
+      <button data-seek="v-basic" data-to="5">跳到 00:05</button>
+      <button data-seek="v-basic" data-to="65">跳到 01:05</button>
+      <button data-fullscreen="stage-basic">进入全屏</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2. 黑边（16:9 源塞进 1:1 盒子）</h2>
+    <p>浮层应贴在画面左上角，不能落进上下黑边。</p>
+    <div class="stage ratio-1x1" id="stage-square">
+      <video id="v-square" src="media/sample-16x9.mp4" preload="metadata" playsinline style="object-fit: contain;"></video>
+    </div>
+    <div class="row">
+      <button data-play="v-square">播放 / 暂停</button>
+      <button data-seek="v-square" data-to="10">跳到 00:10</button>
+      <button data-fullscreen="stage-square">进入全屏</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>3. 超宽片源（21:9 塞进 16:9）</h2>
+    <p>上下黑边更宽，是 letterbox 计算最容易出错的情形。</p>
+    <div class="stage ratio-16x9" id="stage-wide">
+      <video id="v-wide" src="media/sample-21x9.mp4" preload="metadata" playsinline></video>
+    </div>
+    <div class="row">
+      <button data-play="v-wide">播放 / 暂停</button>
+      <button data-seek="v-wide" data-to="20">跳到 00:20</button>
+      <button data-fullscreen="stage-wide">进入全屏</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>4. 多视频干扰</h2>
+    <p>右侧小视频静音循环，浮层不应被它抢走。</p>
+    <div class="stage ratio-16x9" id="stage-multi">
+      <video id="v-main" src="media/sample-16x9.mp4" preload="metadata" playsinline></video>
+    </div>
+    <div class="stage" style="width:160px;height:90px;margin-top:8px;">
+      <video id="v-tiny" src="media/sample-tiny.mp4" preload="metadata" muted loop autoplay playsinline></video>
+    </div>
+    <div class="row">
+      <button data-play="v-main">播放 / 暂停主视频</button>
+      <button data-seek="v-main" data-to="15">跳到 00:15</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>5. SPA 换源</h2>
+    <p>直接替换 video 元素（不刷新页面），浮层应在 2 秒内重新绑定。</p>
+    <div class="stage ratio-16x9" id="stage-spa">
+      <video id="v-spa" src="media/sample-16x9.mp4" preload="metadata" playsinline></video>
+    </div>
+    <div class="row">
+      <button class="primary" id="btn-swap">替换 video 元素</button>
+      <button data-play="v-spa">播放 / 暂停</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>6. 显隐与暂停</h2>
+    <p>暂停后浮层仍显示；滚出视野后隐藏，滚回恢复。</p>
+    <div class="stage ratio-16x9" id="stage-toggle">
+      <video id="v-toggle" src="media/sample-16x9.mp4" preload="metadata" playsinline></video>
+    </div>
+    <div class="row">
+      <button data-play="v-toggle">播放 / 暂停</button>
+      <button id="btn-scroll-away">滚出视野</button>
+      <button id="btn-scroll-back">滚回</button>
+    </div>
+  </div>
+
+</div>
+
+<div class="spacer" id="far-spacer">↓ 这一段留白用于「滚出视野」测试 ↓</div>
+
+<script>
+(function () {
+    'use strict';
+
+    function pad2(n) { return String(n).padStart(2, '0'); }
+
+    // 独立实现的时间格式化，用来交叉验证脚本里的同名函数
+    function expectedLabel(sec, total, withTotal) {
+        const n = Number(sec);
+        const base = Number.isFinite(n) && n >= 0 ? n : 0;
+        const t = Math.floor(base);
+        const h = Math.floor(t / 3600);
+        const m = Math.floor((t % 3600) / 60);
+        const s = t % 60;
+        const text = h > 0
+            ? pad2(h) + ':' + pad2(m) + ':' + pad2(s)
+            : pad2(m) + ':' + pad2(s);
+        if (!withTotal) return text;
+        const tt = Number(total);
+        if (!Number.isFinite(tt) || tt <= 0) return text;
+        const th = Math.floor(tt / 3600);
+        const tm = Math.floor((tt % 3600) / 60);
+        const ts = Math.floor(tt % 60);
+        const totalText = th > 0
+            ? pad2(th) + ':' + pad2(tm) + ':' + pad2(ts)
+            : pad2(tm) + ':' + pad2(ts);
+        return text + ' / ' + totalText;
+    }
+
+    function $(id) { return document.getElementById(id); }
+
+    // 恢复上次的场景模式，让「拖拽后刷新」这类用例不必手动再切一次
+    try {
+        if (localStorage.getItem('vto-harness-solo') === '1') {
+            document.body.classList.add('solo');
+            $('solo-state').textContent = '仅基础播放器';
+        }
+    } catch (e) {}
+
+    function setCell(id, value, cls) {
+        const el = $(id);
+        el.textContent = value;
+        el.className = cls || '';
+    }
+
+    // ---- 控制按钮 ----
+    document.addEventListener('click', (event) => {
+        const btn = event.target.closest('button');
+        if (!btn) return;
+
+        const playId = btn.getAttribute('data-play');
+        if (playId) {
+            const v = $(playId);
+            if (v.paused) v.play(); else v.pause();
+            return;
+        }
+
+        const seekId = btn.getAttribute('data-seek');
+        if (seekId) {
+            const v = $(seekId);
+            v.currentTime = Number(btn.getAttribute('data-to'));
+            return;
+        }
+
+        const fsId = btn.getAttribute('data-fullscreen');
+        if (fsId) {
+            const el = $(fsId);
+            if (document.fullscreenElement) document.exitFullscreen();
+            else el.requestFullscreen();
+            return;
+        }
+
+        if (btn.id === 'btn-swap') {
+            const old = $('v-spa');
+            const next = document.createElement('video');
+            next.id = 'v-spa';
+            next.src = old.src;
+            next.preload = 'metadata';
+            next.playsInline = true;
+            old.replaceWith(next);
+            next.play();
+            return;
+        }
+
+        if (btn.id === 'btn-solo-on') {
+            document.body.classList.add('solo');
+            $('solo-state').textContent = '仅基础播放器';
+            try { localStorage.setItem('vto-harness-solo', '1'); } catch (e) {}
+            return;
+        }
+
+        if (btn.id === 'btn-solo-off') {
+            document.body.classList.remove('solo');
+            $('solo-state').textContent = '全部场景';
+            try { localStorage.removeItem('vto-harness-solo'); } catch (e) {}
+            return;
+        }
+
+        if (btn.id === 'btn-scroll-away') {
+            $('far-spacer').scrollIntoView({ behavior: 'smooth' });
+            return;
+        }
+
+        if (btn.id === 'btn-scroll-back') {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    });
+
+    // ---- 探针：直接读浮层的 shadow DOM ----
+    function probe() {
+        const host = document.getElementById('vto-overlay-host');
+        if (!host) {
+            setCell('p-host', '未找到（脚本未运行或本页无 video）', 'bad');
+            setCell('p-text', '—');
+            setCell('p-sync', '—');
+            setCell('p-vis', '—');
+            setCell('p-pos', '—');
+            setCell('p-fs', document.fullscreenElement ? document.fullscreenElement.className || document.fullscreenElement.tagName : '无');
+            return;
+        }
+
+        const parent = host.parentNode;
+        const parentLabel = parent === document.body
+            ? 'body'
+            : (parent ? (parent.id || parent.className || parent.tagName) : '无父节点');
+        setCell('p-host', parentLabel, parent === document.body ? '' : 'ok');
+
+        const badge = host.shadowRoot && host.shadowRoot.querySelector('.badge');
+        if (!badge) {
+            setCell('p-text', 'shadow root 里找不到 .badge', 'bad');
+            return;
+        }
+
+        const text = badge.textContent;
+        setCell('p-text', JSON.stringify(text));
+
+        const visible = !badge.classList.contains('hidden');
+        setCell('p-vis', visible ? '显示' : '隐藏', visible ? 'ok' : '');
+
+        const style = getComputedStyle(badge);
+        setCell('p-pos', 'transform=' + (host.style.transform || 'none') + ' · opacity=' + style.opacity);
+
+        // 一致性比对：探针每 400ms 采样一次，与浮层的整秒重绘之间存在最多 1 秒的相位差，
+        // 所以对全部视频做匹配，并允许 ±1 秒容差；超出容差才算真的不一致。
+        const withTotal = text.indexOf(' / ') !== -1;
+        const videos = Array.from(document.querySelectorAll('video'))
+            .filter((v) => Number.isFinite(v.duration) && v.duration > 0);
+
+        let exact = null;
+        let near = null;
+        for (const v of videos) {
+            if (expectedLabel(v.currentTime, v.duration, withTotal) === text) { exact = v; break; }
+            if (!near && (
+                expectedLabel(v.currentTime - 1, v.duration, withTotal) === text
+                || expectedLabel(v.currentTime + 1, v.duration, withTotal) === text
+            )) { near = v; }
+        }
+
+        if (exact) {
+            setCell('p-sync', '一致 · ' + exact.id + ' currentTime=' + exact.currentTime.toFixed(2), 'ok');
+        } else if (near) {
+            setCell('p-sync', '一致(±1s) · ' + near.id + ' currentTime=' + near.currentTime.toFixed(2), 'ok');
+        } else {
+            const sample = videos.map((v) => v.id + '=' + v.currentTime.toFixed(1)).join(' ');
+            setCell('p-sync', '不一致 · 浮层 ' + text + ' · ' + (sample || '无可用视频'), 'bad');
+        }
+
+        const fsEl = document.fullscreenElement;
+        setCell('p-fs', fsEl ? (fsEl.id || fsEl.className || fsEl.tagName) : '无');
+    }
+
+    setInterval(probe, 400);
+    probe();
+})();
+</script>
+</body>
+</html>

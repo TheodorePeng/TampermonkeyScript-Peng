@@ -135,6 +135,20 @@ window.SCRIPTS_CATALOG = [
     ],
   },
   {
+    id: 'video',
+    title: '视频播放',
+    pages: [
+      {
+        id: 'video-time-overlay',
+        name: 'Video Time Overlay',
+        file: 'scripts/video-time-overlay.html',
+        desc: '在视频画面内常驻显示当前播放时间，鼠标移开、原生控制栏隐藏后依然可见；无框纯字样式，可拖拽并分站点记忆位置，单击切换总时长，支持网页全屏与真全屏。',
+        version: '1.0.0',
+        sites: '任意含 HTML5 video 的网页',
+      },
+    ],
+  },
+  {
     id: 'english',
     title: '英语学习与笔记导出',
     pages: [

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Video Time Overlay — 使用说明</title>
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+
+<!-- ===== Shared Header ===== -->
+<header class="site-header">
+  <div class="site-header-inner">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <button class="hamburger" aria-label="打开目录">
+        <svg viewBox="0 0 16 16" fill="currentColor"><path d="M1 3h14v2H1zm0 4h14v2H1zm0 4h14v2H1z"/></svg>
+      </button>
+      <div class="site-title"><a href="../index.html">TampermonkeyScript-Peng</a></div>
+    </div>
+    <nav class="site-nav">
+      <a href="../index.html">← 返回首页</a>
+    </nav>
+  </div>
+</header>
+
+<!-- ===== Three-Column Layout ===== -->
+<div class="doc-layout">
+
+  <aside class="doc-sidebar-left"></aside>
+
+  <main class="doc-content">
+
+    <!-- ===== Breadcrumb ===== -->
+    <div class="breadcrumb">
+      <a href="../index.html">首页</a>
+      <span class="breadcrumb-sep">/</span>
+      <a href="../index.html#video">视频播放</a>
+      <span class="breadcrumb-sep">/</span>
+      Video Time Overlay
+    </div>
+
+    <!-- ===== Page Title ===== -->
+    <h1>Video Time Overlay</h1>
+
+    <p>在视频画面内常驻显示当前播放时间，鼠标移开、原生控制栏自动隐藏后依然可见。</p>
+
+    <!-- ===== Info Table ===== -->
+    <h2 id="info">基本信息</h2>
+    <table class="info-table">
+      <tr><th>脚本名称</th><td>Video Time Overlay</td></tr>
+      <tr><th>版本</th><td><code>1.0.0</code></td></tr>
+      <tr><th>作者</th><td>TheodorePeng</td></tr>
+      <tr><th>适用站点</th><td><code>*://*/*</code>（任意含 HTML5 video 的网页）</td></tr>
+      <tr><th>文件大小</th><td>约 1040 行 / 36 KB</td></tr>
+      <tr><th>更新地址</th><td><a href="https://raw.githubusercontent.com/TheodorePeng/TampermonkeyScript-Peng/main/VideoTimeOverlay.user.js" target="_blank">Raw 链接</a></td></tr>
+    </table>
+
+    <!-- ===== Install Buttons ===== -->
+    <h2 id="install">安装</h2>
+    <p>
+      <a class="install-btn" href="https://raw.githubusercontent.com/TheodorePeng/TampermonkeyScript-Peng/main/VideoTimeOverlay.user.js" target="_blank">安装脚本</a>
+      <a class="source-btn" href="https://github.com/TheodorePeng/TampermonkeyScript-Peng/blob/main/VideoTimeOverlay.user.js" target="_blank">查看源码</a>
+    </p>
+
+    <!-- ===== Features ===== -->
+    <h2 id="features">功能介绍</h2>
+    <ul>
+      <li><strong>无框纯字</strong>：只有白色数字，没有底色方块；靠一圈深色描边保证在浅色画面上依然清晰，与视频原生字幕是同一种视觉语言。</li>
+      <li><strong>常驻时间显示</strong>：时间浮层独立于网站原生控制栏，鼠标移入移出、控制栏淡出都不影响它显示，暂停时也仍然可见。</li>
+      <li><strong>通用优先</strong>：直接读 HTML5 <code>video.currentTime</code>，不解析任何网站自己的进度条，因此只要页面用的是标准 <code>&lt;video&gt;</code> 就能生效，不限特定站点。</li>
+      <li><strong>可拖拽 + 分站点记忆</strong>：默认位于画面左上角，拖到任意位置后按域名分别记住；位置以相对画面区的比例保存，换窗口尺寸或进出全屏都不会跑偏。</li>
+      <li><strong>单击切换总时长</strong>：默认只显示 <code>12:34</code>；点一下变成 <code>12:34 / 01:02:03</code>，再点切回。不需要进菜单。</li>
+      <li><strong>全屏适配</strong>：普通播放、网页全屏、Fullscreen API 真全屏三种状态都能显示，退出全屏后回到原位置。</li>
+      <li><strong>跟随可见性</strong>：视频滚出视野时自动隐藏，滚回来恢复，不会飘在页面上。</li>
+      <li><strong>低开销</strong>：播放时才跑逐帧循环，暂停即停；时间文本每秒只写一次。</li>
+    </ul>
+
+    <!-- ===== Usage ===== -->
+    <h2 id="usage">使用方法</h2>
+    <ol>
+      <li>安装脚本后打开任意视频页面，左上角会自动出现时间浮层。</li>
+      <li>按住浮层拖动可调整位置，松手后自动记住；按域名分别保存，互不影响。</li>
+      <li>单击浮层在「只显示当前时间」与「当前时间 / 总时长」之间切换。</li>
+      <li>需要恢复默认时，点击浏览器工具栏的 Tampermonkey 图标，在菜单里选择「重置当前位置」或「重置全部位置」。</li>
+      <li>菜单里还有「浮层：开 / 关」与「显示：切换总时长」两个开关。</li>
+    </ol>
+
+    <div class="tip">
+      浮层默认贴在画面左上角而不是控制栏附近，是因为左下角容易被原生控件占用、右下角容易撞字幕或水印、右上角常有站内按钮。如果它挡住了内容，直接拖走即可。
+    </div>
+
+    <!-- ===== Limitations ===== -->
+    <h2 id="limitations">已知限制</h2>
+    <ul>
+      <li>iframe 内嵌的播放器不生效（脚本带 <code>@noframes</code>），只作用于顶层页面。</li>
+      <li>iOS Safari 的原生播放器全屏（<code>webkitEnterFullscreen</code>）不渲染网页 DOM，浮层无法显示。</li>
+      <li>画中画（PiP）窗口是独立窗口，无法叠加网页元素。</li>
+      <li>用 Canvas 绘制或带 DRM 的播放器不支持。</li>
+      <li>少数在 <code>window</code> 捕获阶段监听 click 的站点，点浮层仍可能触发视频暂停。</li>
+      <li>百度网盘需在网页里在线预览视频；客户端窗口不受浏览器脚本影响。</li>
+    </ul>
+
+  </main>
+
+  <aside class="doc-sidebar-right"></aside>
+
+</div>
+
+<!-- ===== Back to Top ===== -->
+<button class="back-to-top" aria-label="返回顶部">
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 4l-4.5 4.5 1.06 1.06L8 6.12l3.44 3.44 1.06-1.06z"/></svg>
+</button>
+
+<!-- ===== Shared Scripts ===== -->
+<!-- scripts-data.js must come BEFORE layout.js -->
+<script src="../scripts-data.js"></script>
+<script src="../layout.js"></script>
+
+</body>
+</html>
